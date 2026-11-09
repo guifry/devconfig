@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -f ~/.claude/sounds/.enabled ] && files=(~/.claude/sounds/*.mp3) && afplay \"${files[RANDOM % ${#files[@]}]}\" || true"
+            "command": "bash -c 'shopt -s nullglob; [[ -f ~/.claude/sounds/.enabled ]] || exit 0; files=(~/.claude/sounds/*.mp3); (( ${#files[@]} )) || exit 0; command -v afplay >/dev/null && afplay \"${files[RANDOM % ${#files[@]}]}\"; exit 0'"
           },
           {
             "type": "command",
