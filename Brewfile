@@ -7,6 +7,7 @@ tap "nikitabobko/tap"
 brew "opencode"
 
 # Casks (GUI apps)
+cask "antigravity-cli"
 cask "codex"
 cask "aerospace"
 cask "bloom"
