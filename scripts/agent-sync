@@ -48,6 +48,7 @@ $HOME/.config/opencode/command|$SHARED/commands
 $HOME/.config/opencode/skills|$SHARED/skills
 $HOME/.codex/prompts|$SHARED/commands
 $HOME/.agents/skills|$SHARED/skills
+$HOME/.gemini/config/skills|$SHARED/skills
 "
 # NOT managed: ~/.codex/skills — Codex's real skills dir. Holds the app's .system
 # skills (recreated by the app) and codex-only skills (keep-codex-fast, etc.).

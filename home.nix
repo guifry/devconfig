@@ -534,11 +534,15 @@ EOF
   # every agent's expected location. Agent-specific config stays in its own dir.
   #
   # Skills auto-trigger on their `description` in Claude Code only; elsewhere they
-  # are readable prompt files you invoke explicitly. Codex skills are VERIFIED:
-  # Codex reads user skills from ~/.agents/skills (canonical) and legacy
-  # ~/.codex/skills; ~/.codex/skills is deliberately NOT managed — it holds the
-  # app's .system skills and codex-only skills. opencode paths remain unverified
-  # — see agents/{opencode,codex}/README.md.
+  # are readable prompt files you invoke explicitly. Skill paths per harness:
+  #   Claude Code   ~/.claude/skills
+  #   Codex         ~/.agents/skills (canonical; ~/.codex/skills is deliberately NOT
+  #                 managed — it holds the app's .system skills and codex-only skills)
+  #   opencode      ~/.config/opencode/skills
+  #   Antigravity   ~/.gemini/config/skills (IDE and CLI; the CLI also reads
+  #                 ~/.agents/skills since 1.5.16, the legacy IDE path is
+  #                 ~/.gemini/antigravity/skills)
+  # See agents/{claude,codex,opencode,antigravity}/README.md.
   home.file.".claude/CLAUDE.md".source = agentFile "shared/instructions.md";
   home.file.".claude/commands".source = agentFile "shared/commands";
   home.file.".claude/skills".source = agentFile "shared/skills";
@@ -553,6 +557,10 @@ EOF
   home.file.".codex/AGENTS.md".source = agentFile "shared/instructions.md";
   home.file.".codex/prompts".source = agentFile "shared/commands";
   home.file.".agents/skills".source = agentFile "shared/skills";
+
+  # Antigravity: shared global skills dir for the IDE and the CLI. The app writes
+  # skills it creates through this path, so they land in devconfig.
+  home.file.".gemini/config/skills".source = agentFile "shared/skills";
 
   # Codex hooks live in their own file, NOT config.toml: Codex rewrites
   # config.toml itself (appending [projects.*] trust_level), so it can never be

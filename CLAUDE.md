@@ -9,7 +9,7 @@ The user has software, packages, and configurations installed independently of d
 ### What devconfig IS:
 - A portable dev environment supplement
 - Adds dotfiles (zsh, neovim, tmux, git, ghostty, aerospace)
-- Adds coding-agent config (Claude Code, opencode, Codex) from one shared source
+- Adds coding-agent config (Claude Code, opencode, Codex, Antigravity) from one shared source
 - Adds nix packages (cross-platform CLI tools)
 - Adds brew casks on macOS (GUI apps only, declared in Brewfile)
 - Version controlled, reproducible
@@ -50,7 +50,8 @@ devconfig/
 │   │   └── guard/               # Destructive-command guard (all three agents)
 │   ├── claude/                  # Claude-only: settings.json, hooks/
 │   ├── opencode/                # opencode.json, plugin/ + README
-│   └── codex/                   # hooks.json + README (config.toml unmanaged)
+│   ├── codex/                   # hooks.json + README (config.toml unmanaged)
+│   └── antigravity/             # README: global skills path for the IDE and agy CLI
 ├── macos/                       # macOS app configs (restored on switch)
 │   ├── mouseless-config.yaml    # Mouseless keyboard mouse control
 │   ├── homerow.plist            # Homerow keyboard navigation
@@ -75,15 +76,15 @@ devconfig/
 
 ### agents/ (Coding agent config)
 
-Claude Code, opencode and Codex are used interchangeably, so instructions,
-commands and skills live once in `agents/shared/` and `home.nix` symlinks them
-into each agent's expected location:
+Claude Code, opencode, Codex and Antigravity are used interchangeably, so
+instructions, commands and skills live once in `agents/shared/` and `home.nix`
+symlinks them into each agent's expected location:
 
-| Source | Claude Code | opencode | Codex |
-|--------|-------------|----------|-------|
-| `shared/instructions.md` | `~/.claude/CLAUDE.md` | `~/.config/opencode/AGENTS.md` | `~/.codex/AGENTS.md` |
-| `shared/commands/` | `~/.claude/commands` | `~/.config/opencode/command` | `~/.codex/prompts` |
-| `shared/skills/` | `~/.claude/skills` | `~/.config/opencode/skills` | `~/.agents/skills` |
+| Source | Claude Code | opencode | Codex | Antigravity |
+|--------|-------------|----------|-------|-------------|
+| `shared/instructions.md` | `~/.claude/CLAUDE.md` | `~/.config/opencode/AGENTS.md` | `~/.codex/AGENTS.md` | not wired |
+| `shared/commands/` | `~/.claude/commands` | `~/.config/opencode/command` | `~/.codex/prompts` | not wired |
+| `shared/skills/` | `~/.claude/skills` | `~/.config/opencode/skills` | `~/.agents/skills` | `~/.gemini/config/skills` |
 
 Because these are directory symlinks, a skill or command created by any agent
 lands directly in this repo.
@@ -98,7 +99,10 @@ lands directly in this repo.
   from `~/.agents/skills` (canonical) and legacy `~/.codex/skills`. `~/.codex/skills`
   is deliberately NOT managed — it holds the app's `.system` skills and codex-only
   skills (`keep-codex-fast`, `opencode-delegation-orchestrator`); agent-sync prunes
-  it. The opencode `command`/`skills` paths are **still unverified**.
+  it. opencode `command`/`skills` are **verified** against 1.18.27.
+- Antigravity is **verified** against `agy` 1.5.20: `~/.gemini/config/skills` is the
+  global skills dir for the IDE and the CLI, and the CLI also reads
+  `~/.agents/skills` (fixed in 1.5.16). Instructions and commands are not wired.
 - **NOT managed**: `~/.claude/sounds/`, `~/.claude/plugins/`, `~/.claude/projects/`,
   `~/.claude/cache/`, `~/.codex/skills/` — these stay local.
 
