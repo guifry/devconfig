@@ -384,9 +384,15 @@ EOF
       credential."https://github.com".helper =
         "!f() { PATH=\"$HOME/.nix-profile/bin:$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; gh auth git-credential \"$@\"; }; f";
       core.editor = "nvim";
-      # Never guess an author from $USER@$HOSTNAME. Without this, a repo that matches
-      # no include commits silently as guilhem@Guilhems-MacBook-Pro.local — succeeds,
-      # but links to no GitHub account. With it, git errors and you fix the mapping.
+      # Global fallback identity. Some tools (Orca when creating a project) read
+      # ONLY the global config — `git config --global user.name` does not follow
+      # the conditional includes below, so they saw an empty identity and refused.
+      # The includes still override this in ~/projects, ~/kpler, etc.
+      user.name = "Guilhem Forey";
+      user.email = "22219650+guifry@users.noreply.github.com";
+      # Never guess an author from $USER@$HOSTNAME. Without this, a repo with no
+      # explicit identity commits silently as guilhem@Guilhems-MacBook-Pro.local —
+      # succeeds, but links to no GitHub account.
       user.useConfigOnly = true;
       alias = {
         br = "branch";
@@ -415,8 +421,8 @@ EOF
     #      the wrong folder still gets the work identity. This is the guarantee that
     #      personal commits never land on Kpler and vice versa.
     #
-    # Paired with user.useConfigOnly below: if nothing matches, git REFUSES to commit
-    # rather than inventing an address from the hostname.
+    # Paired with user.useConfigOnly: git never invents an address from the
+    # hostname. Anything unmatched falls back to the personal identity above.
     includes = [
       { condition = "gitdir:~/kpler/"; path = "~/.gitconfig-kpler"; }
       { condition = "gitdir:~/GDS/"; path = "~/.gitconfig-gds"; }
