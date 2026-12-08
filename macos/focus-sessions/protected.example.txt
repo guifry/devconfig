@@ -1,0 +1,6 @@
+# Domains that must never be collateral, whatever else is blocked.
+# sc-guard drops any tier-1 entry that shares an address with these.
+github.com
+npmjs.com
+supabase.com
+vercel.com

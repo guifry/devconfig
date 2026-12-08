@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+CFG = Path(os.environ.get("SC_CFG") or Path(__file__).resolve().parent)
+DST = Path(os.environ.get("SC_DST") or "/usr/local/libexec/selfcontrol")
+HOSTS = Path(os.environ.get("SC_HOSTS") or "/etc/hosts")
+GUARD = Path(os.environ.get("SC_GUARD") or CFG / "sc-guard")
+
+TIERS = {"1": "tier1.txt", "2": "tier2.txt"}
+DAEMONS = {"doh": "com.guilhem.doh-lock", "tier2": "com.guilhem.sc-tier2"}
+SYNCED = ("sc-tier2-sync.sh", "tier2.txt", "sc-doh-lock.sh", "doh-ips.txt", "doh-ips6.txt")
+
+
+def read(name):
+    p = CFG / name
+    if not p.exists():
+        return []
+    return [
+        l.strip()
+        for l in p.read_text().splitlines()
+        if l.strip() and not l.strip().startswith("#")
+    ]
+
+
+def write(name, items):
+    (CFG / name).write_text("".join(f"{i}\n" for i in items))
+
+
+def normalise(d):
+    d = d.strip().lower()
+    for p in ("https://", "http://"):
+        if d.startswith(p):
+            d = d[len(p):]
+    return d.split("/")[0].rstrip(".")
+
+
+def run(cmd, check=True, capture=False):
+    return subprocess.run(
+        cmd, check=check, text=True,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.STDOUT if capture else None,
+    )
+
+
+def sudo(cmd, capture=False):
+    if os.geteuid() == 0:
+        return run(cmd, check=False, capture=capture)
+    return run(["sudo"] + cmd, check=False, capture=capture)
+
+
+def reachable(host, port=443, timeout=2):
+    try:
+        socket.create_connection((host, port), timeout=timeout).close()
+        return True
+    except OSError:
+        return False
+
+
+def block_running():
+    return "# BEGIN SELFCONTROL BLOCK" in HOSTS.read_text(errors="ignore")
+
+
+def tier2_active():
+    return "# BEGIN SC-TIER2 BLOCK" in HOSTS.read_text(errors="ignore")
+
+
+def loaded(label):
+    r = run(["launchctl", "print", f"system/{label}"], check=False, capture=True)
+    return r.returncode == 0
+
+
+def cmd_status(_):
+    online = reachable("example.com")
+    doh_blocked = online and not reachable("1.1.1.1")
+    t1, t2 = read(TIERS["1"]), read(TIERS["2"])
+    print(f"block        {'running' if block_running() else 'not running'}")
+    print(f"tier 1       {len(t1)} domains (address blocking)")
+    print(f"tier 2       {len(t2)} domains ({'active' if tier2_active() else 'idle'})")
+    if not online:
+        print("doh lock     unknown (offline)")
+    else:
+        print(f"doh lock     {'active' if doh_blocked else 'NOT active'}")
+    for k, label in DAEMONS.items():
+        print(f"daemon {k:<7} {'loaded' if loaded(label) else 'NOT loaded'}")
+
+
+def cmd_list(args):
+    which = args[0] if args else "all"
+    for key, name in (("1", "tier 1"), ("2", "tier 2")):
+        if which not in ("all", key):
+            continue
+        items = read(TIERS[key])
+        print(f"# {name} ({len(items)})")
+        for i in items:
+            print(i)
+
+
+def sync_files():
+    if not DST.exists():
+        print("daemons not installed yet — run: sudo sh " + str(CFG / "install.sh"))
+        return False
+    stale = [f for f in SYNCED if not (DST / f).exists() or (DST / f).read_bytes() != (CFG / f).read_bytes()]
+    if not stale:
+        return False
+    print(f"copying {len(stale)} file(s) to {DST}")
+    sudo(["mkdir", "-p", str(DST)], capture=True)
+    for f in stale:
+        r = sudo(["install", "-o", "root", "-g", "wheel", "-m", "644", str(CFG / f), str(DST / f)], capture=True)
+        if r.returncode != 0:
+            print("not copied — run: sudo sh " + str(CFG / "install.sh"))
+            return False
+    sudo(["chmod", "755", str(DST / "sc-tier2-sync.sh"), str(DST / "sc-doh-lock.sh")], capture=True)
+    return True
+
+
+def restart():
+    for label in DAEMONS.values():
+        sudo(["launchctl", "kickstart", "-k", f"system/{label}"], capture=True)
+
+
+def apply(quiet=False):
+    r = run([sys.executable, str(GUARD)], check=False, capture=True)
+    if r.returncode != 0:
+        print(r.stdout or "guard failed")
+        return False
+    changed = sync_files()
+    if changed:
+        restart()
+    return True
+
+
+def partition(candidates):
+    t1 = read(TIERS["1"])
+    t2 = read(TIERS["2"])
+    fresh = [d for d in candidates if d not in t1 and d not in t2]
+    if not fresh:
+        return [], []
+    write(TIERS["1"], t1 + fresh)
+    r = run([sys.executable, str(GUARD), "--dry"], check=False, capture=True)
+    dropped = {}
+    for line in (r.stdout or "").splitlines():
+        if line.startswith("drop"):
+            parts = line.split()
+            if len(parts) > 1:
+                dropped[parts[1]] = line.split("—", 1)[-1].strip()
+    kept = [d for d in fresh if d not in dropped]
+    moved = [d for d in fresh if d in dropped]
+    write(TIERS["1"], t1 + kept)
+    write(TIERS["2"], t2 + moved)
+    for d in moved:
+        print(f"{d} → tier 2 (name only): {dropped[d]}")
+    return kept, moved
+
+
+def cmd_add(args):
+    if not args:
+        print("usage: sc add <domain> [...]")
+        return 1
+    kept, moved = partition([normalise(a) for a in args])
+    for d in kept:
+        print(f"{d} → tier 1 (address blocking)")
+    apply()
+    return 0
+
+
+def cmd_rm(args):
+    if not args:
+        print("usage: sc rm <domain> [...]")
+        return 1
+    targets = {normalise(a) for a in args}
+    for key in ("1", "2"):
+        items = read(TIERS[key])
+        kept = [i for i in items if i not in targets]
+        if len(kept) != len(items):
+            write(TIERS[key], kept)
+            print(f"removed {len(items) - len(kept)} from tier {key}")
+    apply()
+    return 0
+
+
+def cmd_install(_):
+    r = sudo(["sh", str(CFG / "install.sh")])
+    return r.returncode
+
+
+def cmd_uninstall(_):
+    r = sudo(["sh", str(CFG / "uninstall.sh")])
+    return r.returncode
+
+
+def usage():
+    print(
+        "sc — focus session control\n\n"
+        "  sc status            what is blocked right now\n"
+        "  sc list [1|2]        show the domain lists\n"
+        "  sc add <domain>...   add, auto-picked tier, applied\n"
+        "  sc rm  <domain>...   remove from both tiers, applied\n"
+        "  sc apply             re-check lists and push changes\n"
+        "  sc install           install the daemons (sudo)\n"
+        "  sc uninstall         remove everything (sudo)"
+    )
+
+
+COMMANDS = {
+    "status": cmd_status,
+    "list": cmd_list,
+    "ls": cmd_list,
+    "add": cmd_add,
+    "rm": cmd_rm,
+    "apply": lambda _: apply(),
+    "install": cmd_install,
+    "uninstall": cmd_uninstall,
+    "help": lambda _: usage(),
+}
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        usage()
+        return 0
+    cmd = COMMANDS.get(sys.argv[1])
+    if not cmd:
+        usage()
+        return 2
+    return cmd(sys.argv[2:]) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

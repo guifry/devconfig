@@ -166,6 +166,7 @@ make setup-full   # Re-run full setup
 **Not managed by Nix:**
 - macOS GUI apps — declared as casks in `Brewfile`, or listed in `macos-manual-apps.md`
 - ~/.secrets — local tokens, not committed
+- Focus sessions (SelfControl add-on) — opt-in, macOS only, see `macos/focus-sessions/README.md`. Never installed by Nix, so servers and agent hosts are unaffected.
 
 ## Secrets
 

@@ -1,0 +1,5 @@
+# Tier 2: blocked by name only, while a block is running.
+# Safe for domains behind Cloudflare, Fastly, Akamai, Google.
+reddit.com
+x.com
+youtube.com

@@ -35,3 +35,8 @@ venv/
 
 # Local backups (Orca and other tools write these next to config)
 *.bak
+
+# Focus-session add-on: personal blocklists stay local
+macos/focus-sessions/tier1.txt
+macos/focus-sessions/tier2.txt
+macos/focus-sessions/protected.txt

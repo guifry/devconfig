@@ -1,0 +1,5 @@
+# Tier 1: blocked by SelfControl (hosts + firewall addresses).
+# Only list domains on dedicated networks — no shared CDNs.
+facebook.com
+instagram.com
+netflix.com
