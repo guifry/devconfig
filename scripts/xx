@@ -7,5 +7,6 @@ ax    AeroSpace (tiling WM)
 ox    Orgmode (nvim todo/notes)
 tx    tmux (SSH sessions)
 vx    Vim/Neovim
+todo  Daily org task lists (todo help)
 xx    This list
 EOF

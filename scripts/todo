@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ORG_DIR="${TODO_ORG_DIR:-$HOME/org}"
+DAILY_DIR="$ORG_DIR/daily"
+TODAY_FILE="$DAILY_DIR/$(date +%F).org"
+
+usage() {
+  cat <<'EOF'
+todo (or t) — daily org-mode task lists
+
+USAGE
+  todo               Open today's list in nvim
+  todo add <task>    Add a task to today's list (no nvim)
+  todo done          Pick a task from today's list and mark it DONE
+  todo all           Pick from every outstanding task across all days
+  todo help          Show this help
+
+  t <command> is an alias for todo <command>.
+
+Files live in ~/org/daily/YYYY-MM-DD.org and are picked up by
+the nvim orgmode agenda (~/org/**/*).
+EOF
+}
+
+ensure_today() {
+  [ -f "$TODAY_FILE" ] && return
+  mkdir -p "$DAILY_DIR"
+  printf '#+TITLE: %s\n\n' "$(date +%F)" > "$TODAY_FILE"
+}
+
+cmd_open() {
+  ensure_today
+  exec nvim + "$TODAY_FILE"
+}
+
+cmd_add() {
+  if [ -z "${1:-}" ]; then
+    echo "todo: missing task text" >&2
+    exit 1
+  fi
+  ensure_today
+  [ -n "$(tail -c 1 "$TODAY_FILE")" ] && printf '\n' >> "$TODAY_FILE"
+  printf '* TODO %s\n' "$*" >> "$TODAY_FILE"
+  echo "Added to today: $*"
+}
+
+cmd_done() {
+  ensure_today
+  local matches selection line
+  matches=$(grep -nE '^\*+ TODO ' "$TODAY_FILE" || true)
+  if [ -z "$matches" ]; then
+    echo "No open tasks for today."
+    exit 0
+  fi
+  selection=$(printf '%s\n' "$matches" | fzf --height=40% --reverse --prompt='done> ') || exit 0
+  line=${selection%%:*}
+  sed -i.bak "${line}s/TODO/DONE/" "$TODAY_FILE"
+  rm -f "$TODAY_FILE.bak"
+  echo "Done: ${selection#*:* }"
+}
+
+cmd_all() {
+  local matches selection rel line rest
+  matches=$(rg --line-number --no-heading --color=never -g '*.org' -g '!*_archive.org' '^\*+ TODO ' "$ORG_DIR" 2>/dev/null | sed "s|^${ORG_DIR}/||" || true)
+  if [ -z "$matches" ]; then
+    echo "No outstanding tasks."
+    exit 0
+  fi
+  selection=$(printf '%s\n' "$matches" | fzf --height=60% --reverse --prompt='all> ') || exit 0
+  IFS=: read -r rel line rest <<< "$selection"
+  exec nvim +"$line" "$ORG_DIR/$rel"
+}
+
+case "${1:-}" in
+  "") cmd_open ;;
+  add) shift; cmd_add "$@" ;;
+  done) cmd_done ;;
+  all) cmd_all ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

@@ -573,6 +573,8 @@ EOF
   home.file."bin/tx" = { source = ./scripts/tx; executable = true; };
   home.file."bin/xx" = { source = ./scripts/xx; executable = true; };
   home.file."bin/vx" = { source = ./scripts/vx; executable = true; };
+  home.file."bin/todo" = { source = ./scripts/todo; executable = true; };
+  home.file."bin/t" = { source = ./scripts/todo; executable = true; };
   home.file."bin/create_script" = { source = ./scripts/create_script; executable = true; };
   home.file."bin/edscript" = { source = ./scripts/edscript; executable = true; };
   home.file."bin/aerospace-reorganise" = lib.mkIf (!headless) {
