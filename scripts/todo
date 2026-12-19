@@ -12,7 +12,7 @@ todo (or t) — daily org-mode task lists
 USAGE
   todo               Open today's list in nvim
   todo add <task>    Add a task to today's list (no nvim)
-  todo done          Pick a task from today's list and mark it DONE
+  todo done          Pick any outstanding task and mark it DONE
   todo all           Pick from every outstanding task across all days
   todo help          Show this help
 
@@ -45,24 +45,27 @@ cmd_add() {
   echo "Added to today: $*"
 }
 
+all_todos() {
+  rg --line-number --no-heading --color=never -g '*.org' -g '!*_archive.org' '^\*+ TODO ' "$ORG_DIR" 2>/dev/null | sed "s|^${ORG_DIR}/||" || true
+}
+
 cmd_done() {
-  ensure_today
-  local matches selection line
-  matches=$(grep -nE '^\*+ TODO ' "$TODAY_FILE" || true)
+  local matches selection rel line rest
+  matches=$(all_todos)
   if [ -z "$matches" ]; then
-    echo "No open tasks for today."
+    echo "No outstanding tasks."
     exit 0
   fi
-  selection=$(printf '%s\n' "$matches" | fzf --height=40% --reverse --prompt='done> ') || exit 0
-  line=${selection%%:*}
-  sed -i.bak "${line}s/TODO/DONE/" "$TODAY_FILE"
-  rm -f "$TODAY_FILE.bak"
-  echo "Done: ${selection#*:* }"
+  selection=$(printf '%s\n' "$matches" | fzf --height=60% --reverse --prompt='done> ') || exit 0
+  IFS=: read -r rel line rest <<< "$selection"
+  sed -i.bak "${line}s/TODO/DONE/" "$ORG_DIR/$rel"
+  rm -f "$ORG_DIR/$rel.bak"
+  echo "Done: ${rest#* TODO }"
 }
 
 cmd_all() {
   local matches selection rel line rest
-  matches=$(rg --line-number --no-heading --color=never -g '*.org' -g '!*_archive.org' '^\*+ TODO ' "$ORG_DIR" 2>/dev/null | sed "s|^${ORG_DIR}/||" || true)
+  matches=$(all_todos)
   if [ -z "$matches" ]; then
     echo "No outstanding tasks."
     exit 0
