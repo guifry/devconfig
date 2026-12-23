@@ -79,6 +79,11 @@ in {
         export CLOUDSDK_ACTIVE_CONFIG_NAME=agent
       fi
     '';
+    # Login shells read .zprofile before .zshrc; has to include ~/.local/bin so
+    # installers that wire PATH themselves (e.g. Hermes) see it already set.
+    profileExtra = ''
+      export PATH="$HOME/.local/bin:$PATH"
+    '';
     # Nix OpenSSH does not implement Apple's UseKeychain. Use the system ssh
     # for mosh's auth hop so the existing ~/.ssh/config keeps working.
     shellAliases = {
