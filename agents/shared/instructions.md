@@ -51,3 +51,5 @@ Run `agent-sync` to check for skills that ended up outside devconfig, and `agent
 <infrastructure>
 The Contabo factory VM runbook is in `skills/contabo-factory/REFERENCE.md`. Read it before changing SSH, UFW, Tailscale, Docker, or devconfig on that host (`contabo-ts`).
 </infrastructure>
+
+- Hermes personal assistant setup, ADRs, and architecture live in the private repo `guifry/hermes-pa` (not managed by `devconfig`).
