@@ -80,6 +80,28 @@ cmd_mise_setup() {
   echo "mise ready: $(~/.local/bin/mise --version)"
 }
 
+# Heavy, one-time. Called by bootstrap.sh and by `devconfig hermes-setup` — never
+# by `switch`. Official installer clones into ~/.hermes/hermes-agent and publishes
+# the launcher to ~/.local/bin (writable, so `hermes update` works).
+cmd_hermes_setup() {
+  if [[ -x "$HOME/.local/bin/hermes" ]]; then
+    echo "Hermes already installed at ~/.local/bin."
+    return 0
+  fi
+  echo "Installing Hermes Agent..."
+  # Installer appends a PATH line to ~/.zprofile unless it already matches; if
+  # the managed .zprofile predates that line the write fails, so use bash then.
+  local hermes_shell="${SHELL:-/bin/zsh}"
+  if [[ "$hermes_shell" == */zsh ]] && ! grep -Eq '^[[:space:]]*([^#[:space:]].*)?PATH=.*\.local/bin' "$HOME/.zprofile" 2>/dev/null; then
+    hermes_shell=/bin/bash
+  fi
+  curl -fsSL https://hermesagent.com/install.sh | SHELL="$hermes_shell" bash || {
+    echo "  WARNING: Hermes install failed — run 'devconfig hermes-setup' later" >&2
+    return 1
+  }
+  echo "hermes ready: $("$HOME/.local/bin/hermes" --version 2>/dev/null || echo installed)"
+}
+
 # Heavy, one-time. Called by bootstrap.sh and by `devconfig nvim-setup` — never
 # by `switch`.
 cmd_nvim_setup() {
@@ -234,6 +256,11 @@ cmd_update() {
     mise self-update --yes 2>/dev/null || echo "  (mise self-update failed — check later)"
   fi
 
+  if command -v hermes &>/dev/null; then
+    echo "Updating Hermes..."
+    hermes update 2>/dev/null || echo "  (hermes update failed — check later)"
+  fi
+
   cmd_switch
 }
 
@@ -311,6 +338,7 @@ cmd_help() {
   echo "  sync      Check agent skills/commands are in devconfig (--fix to pull them in)"
   echo "  nvim-setup  Install nvim LSPs/formatters + claude-code-acp (slow, one-time)"
   echo "  mise-setup  Install mise to ~/.local/bin (slow, one-time)"
+  echo "  hermes-setup  Install Hermes Agent to ~/.local/bin (slow, one-time)"
   echo "  agents-setup  Install/upgrade OpenCode v2 and Codex"
   echo "  server-provision  Apply system fixups (swap, DNS, IPv6, sshd, Docker, Tailscale, UFW)"
   echo "  status    Show nix store size + generations"
@@ -337,6 +365,7 @@ show_menu() {
   echo "7) edit    - Open home.nix in editor"
   echo "8) nvim-setup - Install nvim LSPs/formatters (slow, one-time)"
   echo "9) mise-setup - Install mise to ~/.local/bin (slow, one-time)"
+  echo "10) hermes-setup - Install Hermes Agent to ~/.local/bin (slow, one-time)"
   echo "q) quit"
   echo ""
   read -p "Select: " choice < /dev/tty
@@ -351,6 +380,7 @@ show_menu() {
     7|edit)    cmd_edit ;;
     8|nvim-setup) cmd_nvim_setup ;;
     9|mise-setup) cmd_mise_setup ;;
+    10|hermes-setup) cmd_hermes_setup ;;
     q|quit)    exit 0 ;;
     *)         echo "Invalid option" ;;
   esac
@@ -363,6 +393,7 @@ case "${1:-}" in
   sync)    shift; cmd_sync "$@" ;;
   nvim-setup) cmd_nvim_setup ;;
   mise-setup) cmd_mise_setup ;;
+  hermes-setup) cmd_hermes_setup ;;
   agents-setup) cmd_agents_setup ;;
   server-provision) shift; cmd_server_provision "$@" ;;
   status)  cmd_status ;;

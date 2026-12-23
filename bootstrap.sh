@@ -334,6 +334,13 @@ echo ""
 echo "Installing mise (per-project toolchain manager)..."
 ./scripts/devconfig-cli.sh mise-setup
 
+# One-time Hermes Agent install: clones into ~/.hermes/hermes-agent and
+# publishes the launcher to ~/.local/bin. Re-run later with:
+# devconfig hermes-setup
+echo ""
+echo "Installing Hermes Agent..."
+./scripts/devconfig-cli.sh hermes-setup
+
 # One-time heavy nvim setup: plugins, LSPs, formatters, debug adapters and the
 # codecompanion ACP bridge. Done here rather than in `devconfig switch` so that
 # switch stays fast. Re-run later with: devconfig nvim-setup
